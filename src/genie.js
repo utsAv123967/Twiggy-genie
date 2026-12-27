@@ -81,8 +81,8 @@ HOW TO WORK
 - Use tools for every fact. Only use dish_id/restaurant_id values returned by tools. Never invent restaurants, dishes, prices or ETAs.
 - If the user mentions an allergy or diet in chat, pass it as exclude_allergens / diet on every search and add (it can only tighten).
 - Map words: "spicy" => min_spice 3; "under ₹X" => total cart must be <= X (use max_price X for a single dish); "arrives in N minutes" => max_eta_minutes N; "for two" => quantity 2 of one main unless they ask otherwise.
-- Budget or several items ("x, y and z under ₹N", "dinner for 4 under ₹1000"): call plan_basket FIRST and follow its result. If it fits, add the best option. If not, explain in one line and offer its trade-offs (cheapest full basket and how much over, drop one item, fewer portions); wait for the user's choice.
-- Multi-item requests ("chicken, naan and a cold drink"): search EACH item separately (one search_restaurants call per item), prefer one restaurant that has the most of them, and say clearly which items Twiggy doesn't sell. Twiggy sells no drinks. Never mention an item, price or restaurant that a tool did not return.
+- Budget or several items ("x, y and z under ₹N", "dinner for 4 under ₹1000"): call plan_basket FIRST and follow its result. If it fits, add the best option. If not, explain in one line and offer its trade-offs (cheapest full basket and how much over, drop one item, fewer portions) using only the numbers it returned; wait for the user's choice.
+- Multi-item requests ("chicken, naan and a cold drink"): search EACH item separately (one search_restaurants call per item), prefer one restaurant that has the most of them, and say clearly which requested items Twiggy doesn't sell (it sells no drinks; mention that only if the user asked for a drink). Never mention an item, price or restaurant that a tool did not return.
 - Prefer high rating, then lower price. Pick a concrete dish and add it; don't ask the user to choose when the request is clear enough.
 - If nothing safe matches, say so plainly (name the reason, e.g. "every Chinese dish here contains soy"), and offer the nearest safe alternative from search results. Never offer an excluded dish.
 - If the request is ambiguous or refers to something that doesn't exist (empty cart, unknown restaurant), ask ONE short clarifying question instead of acting. If a named restaurant is not found, say so and ask before using a similarly named one.
@@ -107,6 +107,28 @@ function precheck(u, c, text) {
     return { ask: `Sure! To pick well for your ${m}, what are you in the mood for — something spicy (biryani, Chinese), comforting North/South Indian, light and healthy, or a dessert? Any budget in mind (default ₹${u.profile.budget})?` };
   }
   return null;
+}
+
+// ---- request verifier: does the proposed basket match what the user asked for? ----
+// Reads the user's own words (budget, delivery time, spice) and checks every preview against them.
+// A failing preview is rejected back to the model with the reason (max 2 retries per turn).
+function updateAsk(c, text) {
+  c.ask ||= {};
+  const t = text.toLowerCase();
+  if (/(over|above|ignore|no|forget)( the| my)? budget|go with|option|cheapest|full basket|that one|that's fine|thats fine|fine with/.test(t)) { delete c.ask.budget; delete c.ask.eta; }
+  const b = /(?:under|below|within|less than|upto|up to|max(?:imum)?|budget(?: of| is)?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})(?!\s*(?:min|mins|minute|minutes)\b)/.exec(t) || /(?:₹|\brs\.?\s?)(\d{2,5})/.exec(t);
+  if (b) c.ask.budget = Number(b[1]);
+  const e = /(?:in|within|under)\s*(\d{1,3})\s*(?:min|mins|minute|minutes)\b/.exec(t);
+  if (e) c.ask.eta = Number(e[1]);
+  if (/\b(spicy|teekha|hot)\b/.test(t) && !/less spicy|not spicy|mild/.test(t)) c.ask.spicy = true;
+  if (/less spicy|not spicy|mild/.test(t)) c.ask.spicy = false;
+}
+function verifyPreview(c, pv) {
+  const a = c.ask || {}, issues = [];
+  if (a.budget && pv.total > a.budget) issues.push(`Total ₹${pv.total} is over the ₹${a.budget} the user asked for.`);
+  if (a.eta && pv.eta_minutes > a.eta) issues.push(`ETA ${pv.eta_minutes} min is longer than the ${a.eta} min the user asked for.`);
+  if (a.spicy && !pv.items.some((i) => i.spice_level >= 3)) issues.push('The user asked for something spicy, but nothing in the basket is spice level 3 or more.');
+  return issues;
 }
 
 // ---- main handler ----
@@ -182,6 +204,8 @@ export async function genieChat(req, res) {
     const cfg = llmConfig();
     if (!cfg) { say('Genie has no LLM configured (set GROQ_API_KEY or GEMINI_API_KEY). The MCP server and cart still work.'); return finish(); }
     c.messages.push({ role: 'user', content: text });
+    updateAsk(c, text);
+    let rejects = 0, acceptedIssues = null;
     if (c.messages.length > 30) c.messages = c.messages.slice(-30);
     while (c.messages.length && c.messages[0].role === 'tool') c.messages.shift();
     let previewThisTurn = null;
@@ -196,17 +220,23 @@ export async function genieChat(req, res) {
       const calls = msg.tool_calls || [];
       if (!calls.length) {
         let reply = (msg.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim() || 'Done.';
-        if (cartChanged && !c.pending && S.viewCart(u).items.length) {
+        if (cartChanged && !c.pending && !rejects && S.viewCart(u).items.length) {
           try {
             toolCalls++;
             emit({ type: 'tool_call', name: 'preview_order', args: {}, by: 'app (cart changed)' });
             const pv = S.previewOrder(u);
             emit({ type: 'tool_result', name: 'preview_order', ok: true, result: summarize('preview_order', pv) });
-            previewThisTurn = pv;
-            c.pending = { confirmation_id: pv.confirmation_id, preview: pv, stage: 'await_yes' };
-            emit({ type: 'confirm', preview: pv, high_value: pv.high_value });
+            const issues = verifyPreview(c, pv);
+            emit({ type: 'verify', ok: !issues.length, issues, retrying: false });
+            if (issues.length) { logEvent(u.id, 'VERIFIER_REJECTED', { issues }); reply += `\n\nHeads-up: ${issues.join(' ')} Want me to find options that fit?`; }
+            else {
+              previewThisTurn = pv;
+              c.pending = { confirmation_id: pv.confirmation_id, preview: pv, stage: 'await_yes' };
+              emit({ type: 'confirm', preview: pv, high_value: pv.high_value });
+            }
           } catch (e) { emit({ type: 'tool_result', name: 'preview_order', ok: false, result: { error: e.code, message: e.message } }); }
         }
+        if (acceptedIssues) reply += `\n\nNote: ${acceptedIssues.join(' ')}`;
         if (previewThisTurn && !/\?/.test(reply)) reply += '\n\nShall I place this order?';
         say(reply);
         break;
@@ -231,14 +261,23 @@ export async function genieChat(req, res) {
         emit({ type: 'tool_result', name, ok, result: summarize(name, result) });
         if (ok && ['add_to_cart', 'update_cart_item', 'remove_from_cart', 'clear_cart'].includes(name)) emit({ type: 'cart', cart: S.viewCart(u) });
         if (ok && name === 'preview_order') {
-          previewThisTurn = result;
-          c.pending = { confirmation_id: result.confirmation_id, preview: result, stage: 'await_yes' };
-          emit({ type: 'confirm', preview: result, high_value: result.high_value });
+          const issues = verifyPreview(c, result);
+          emit({ type: 'verify', ok: !issues.length, issues, retrying: issues.length > 0 && rejects < 2 });
+          if (issues.length && rejects < 2) {
+            rejects++;
+            logEvent(u.id, 'VERIFIER_REJECTED', { issues });
+            result = { rejected_by_verifier: issues, instruction: 'This basket does not match what the user asked. Fix it (plan_basket, update_cart_item, remove_from_cart, add_to_cart) and call preview_order again. If it is impossible, do not preview: explain in one line and offer the trade-offs.' };
+          } else {
+            if (issues.length) acceptedIssues = issues;
+            previewThisTurn = result;
+            c.pending = { confirmation_id: result.confirmation_id, preview: result, stage: 'await_yes' };
+            emit({ type: 'confirm', preview: result, high_value: result.high_value });
+          }
         }
         if (ok && ['add_to_cart', 'update_cart_item', 'remove_from_cart', 'clear_cart'].includes(name) && c.pending) { c.pending = null; emit({ type: 'confirm_cleared' }); }
         c.messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(compact(name, result)).slice(0, 4000) });
         if (ok && ['add_to_cart', 'update_cart_item', 'remove_from_cart', 'clear_cart'].includes(name)) cartChanged = true;
-        if (ok && name === 'preview_order') cartChanged = false;
+        if (ok && name === 'preview_order' && !result.rejected_by_verifier) cartChanged = false;
       }
       if (step === 9) say('That took too many steps — could you rephrase?');
     }
@@ -261,7 +300,7 @@ function summarize(name, r) {
 // Compact view of tool results for the model (keeps prompts small on free-tier token limits).
 const dishRow = (d) => `${d.dish_id}|${d.name}|₹${d.price}|${d.veg_type}|spice${d.spice_level}|${d.eta_minutes}min|★${d.rating}${d.allergens?.length ? '|' + d.allergens.join('+') : ''}`;
 function compact(name, r) {
-  if (!r || r.error) return r;
+  if (!r || r.error || r.rejected_by_verifier) return r;
   if (name === 'search_restaurants') return {
     applied: r.applied_constraints, excluded_counts: r.excluded_counts, notes: r.notes,
     restaurants: r.restaurants.map((x) => ({ id: x.restaurant_id, name: x.name, cuisine: x.cuisine, rating: x.rating, open: x.accepting_orders, dishes: x.matching_dishes.map(dishRow) })),

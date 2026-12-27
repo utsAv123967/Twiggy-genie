@@ -180,6 +180,7 @@ function speak(t) { if (speakOn && 'speechSynthesis' in window) { const u = new 
 const TOOL = {
   search_restaurants: ['Searching restaurants', 'Verified diet & allergens · calculated delivery time'],
   plan_basket: ['Planning a basket within budget', 'Compared every safe combination'],
+  verify: ['Checking basket against your request', 'Budget, delivery time and spice match what you asked'],
   get_menu: ['Checking the menu', 'Only dishes safe for you are shown'],
   add_to_cart: ['Updating your basket', 'Diet and allergen check passed'],
   update_cart_item: ['Updating quantity', ''], remove_from_cart: ['Removing an item', ''], clear_cart: ['Clearing the basket', ''],
@@ -284,6 +285,7 @@ async function send(text) {
         const e = JSON.parse(line.slice(6));
         if (e.type === 'tool_call') { if (!act) { act = activity(col); col.appendChild(typing); } steps.push(stepStart(act, e)); nSteps++; }
         else if (e.type === 'tool_result') { const s = steps.shift(); stepEnd(s, e); if (!e.ok) failed = true; if (e.ok && e.name === 'search_restaurants' && e.result) { searchCards(col, e.result); col.appendChild(typing); } }
+        else if (e.type === 'verify') { if (!act) { act = activity(col); col.appendChild(typing); } const s = stepStart(act, { name: 'verify', args: {} }); nSteps++; stepEnd(s, { name: 'verify', ok: e.ok, result: { message: e.ok ? '' : e.issues.join(' ') + (e.retrying ? ' Genie is finding a better basket…' : '') } }); }
         else if (e.type === 'text') { typing.remove(); const b = document.createElement('div'); b.className = 'bubble-g'; b.innerHTML = md(e.text); col.appendChild(b); gotText = true; speak(e.text); scrollDown(); }
         else if (e.type === 'cart') renderCart(e.cart, true);
         else if (e.type === 'confirm') confirmCard(col, e.preview, e.high_value && e.preview.high_value);

@@ -153,6 +153,10 @@ See [EVAL_LOG.md](EVAL_LOG.md) for the failures we found and what we changed.
 
 For requests with several items and a budget, Genie calls `plan_basket`. The model only extracts the items, quantities and budget. The server searches every combination (about 50 ms) using dishes that pass the safety rules, and returns concrete trade-offs. For example, "2 butter chicken and 2 paratha under ₹700" in Delhi gives: the cheapest full basket is ₹922 (₹222 over); without the butter chicken it's ₹682; without the paratha ₹544; one of each ₹613. Genie presents these options and waits for the user to choose. Search also reports items Twiggy doesn't sell (there are no drinks in the catalogue) and maps naan/roti to the closest breads, so the model has no reason to invent items.
 
+## Request verifier: a second check on every proposal
+
+Before any order preview reaches the user, code checks it against **what the user actually asked for**: budget ("under ₹300"), delivery time ("in 30 minutes") and "spicy", read from the user's own messages. If the basket fails, the preview is **rejected back to the model** with the reason (e.g. "Total ₹276 is over the ₹150 the user asked for"), and the model must fix the basket or explain the trade-offs (at most 2 retries). The check appears in the chat's activity timeline. It runs only on previews, so it costs no extra model calls when a basket passes. Safety (diet, allergens, closed restaurants) is still enforced separately by the server on every tool call.
+
 ## LLM and quotas
 
 - Genie works with any OpenAI-compatible endpoint.
