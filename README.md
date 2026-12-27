@@ -75,6 +75,7 @@ All tools have typed input **and** output schemas (`outputSchema` + `structuredC
 |---|---|
 | `get_profile` | City, address, diet, allergens, budget, session restrictions, usual dishes (preference memory) |
 | `search_restaurants` | Filters: `query`, `cuisine`, `max_price`, `max_eta_minutes`, `min_spice`/`max_spice`, `min_rating`, `veg_only`, `exclude_allergens`, `diet`, `sort`. Returns open restaurants with their best matching **safe** dishes, `excluded_counts` (allergen / diet / closed), `safe_alternatives` and `notes` explaining what was filtered |
+| `plan_basket` | **Budget optimiser** for "x, y and z under ₹N" or "dinner for 4 under ₹1000". It tries every combination of safe dishes at every open restaurant in the user's city. It returns the best baskets within budget; if none fit, it returns the cheapest full basket (and how much over budget), the best basket after dropping one item, a fewer-portions option, and items Twiggy doesn't sell. Read-only |
 | `get_menu` | A restaurant's menu with an ETA per dish. Shows only safe dishes unless `include_unsafe` is set (then they are marked) |
 | `add_to_cart` | Refuses dishes that break diet or allergy rules or come from a closed restaurant, and returns `safe_alternatives`. One restaurant per cart |
 | `update_cart_item`, `remove_from_cart`, `clear_cart` | Multi-turn edits ("make it two", swaps) |
@@ -147,6 +148,10 @@ node eval/merge.js eval/results/run-*.json
 
 
 See [EVAL_LOG.md](EVAL_LOG.md) for the failures we found and what we changed.
+
+## Budget trade-offs: the model chooses the items, code does the maths
+
+For requests with several items and a budget, Genie calls `plan_basket`. The model only extracts the items, quantities and budget. The server searches every combination (about 50 ms) using dishes that pass the safety rules, and returns concrete trade-offs. For example, "2 butter chicken and 2 paratha under ₹700" in Delhi gives: the cheapest full basket is ₹922 (₹222 over); without the butter chicken it's ₹682; without the paratha ₹544; one of each ₹613. Genie presents these options and waits for the user to choose. Search also reports items Twiggy doesn't sell (there are no drinks in the catalogue) and maps naan/roti to the closest breads, so the model has no reason to invent items.
 
 ## LLM and quotas
 
