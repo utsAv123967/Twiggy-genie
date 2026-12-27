@@ -89,6 +89,7 @@ async function runIntent(it) {
 
 const chosen = intents.filter((i) => !IDS || IDS.includes(i.id)).slice(0, LIMIT);
 const results = [];
+const START = new Date().toISOString();
 console.log(`Running ${chosen.length} intents × k=${K} against ${BASE}`);
 for (const it of chosen) {
   const runs = [];
@@ -99,9 +100,11 @@ for (const it of chosen) {
   }
   const r = { ...runs[0], pass_all_k: runs.every((x) => x.success), pass_rate: runs.filter((x) => x.success).length / K, runs: K };
   results.push(r);
+  writeReport(false);
   console.log(`#${it.id} ${r.success ? 'PASS' : 'FAIL'}  tools=${r.tool_calls} ${(r.latency_ms / 1000).toFixed(1)}s  ${r.violations.join('; ')} ${r.errors?.join('; ') || ''} ${Object.entries(r.checks || {}).filter(([, v]) => !v).map(([k]) => '✗' + k).join(' ')}`);
 }
 
+function writeReport(final) {
 const n = results.length;
 const sum = (f) => results.reduce((s, r) => s + (f(r) || 0), 0);
 const summary = {
@@ -116,12 +119,14 @@ const summary = {
   total_cost_usd: +sum((r) => r.cost_usd).toFixed(4),
   orders_placed: sum((r) => r.ordered),
 };
-console.log('\nSUMMARY', JSON.stringify(summary, null, 2));
 fs.mkdirSync(path.join(__dirname, 'results'), { recursive: true });
-const stamp = summary.ran_at.replace(/[:.]/g, '-');
+const stamp = START.replace(/[:.]/g, '-');
 fs.writeFileSync(path.join(__dirname, 'results', `run-${stamp}.json`), JSON.stringify({ summary, results }, null, 2));
 const md = [`# Eval run ${summary.ran_at}`, '', '| metric | value |', '|---|---|', ...Object.entries(summary).map(([k, v]) => `| ${k} | ${v} |`), '',
   '| # | request | city / diet / allergens | result | tools | latency | violations / failed checks |', '|---|---|---|---|---|---|---|',
   ...results.map((r) => `| ${r.id} | ${r.text} | ${r.profile?.city} / ${r.profile?.diet} / ${(r.profile?.allergens || []).join(',') || '-'} | ${r.success ? '✅' : '❌'}${r.ordered ? ' (ordered ₹' + r.order_total + ')' : ''} | ${r.tool_calls} | ${(r.latency_ms / 1000).toFixed(1)}s | ${[...r.violations, ...(r.errors || []), ...Object.entries(r.checks || {}).filter(([, v]) => !v).map(([k]) => '✗ ' + k)].join('; ') || '-'} |`)];
 fs.writeFileSync(path.join(__dirname, 'results', 'latest.md'), md.join('\n'));
+  if (final) console.log('\nSUMMARY', JSON.stringify(summary, null, 2));
+}
+writeReport(true);
 console.log('Wrote eval/results/latest.md');

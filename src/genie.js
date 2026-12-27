@@ -12,8 +12,8 @@ import { logEvent } from './store.js';
 // ---- LLM config (any OpenAI-compatible endpoint: Groq, Gemini, OpenRouter, OpenAI) ----
 function llmConfig() {
   const e = process.env;
-  if (e.LLM_API_KEY) return { url: e.LLM_BASE_URL || 'https://api.groq.com/openai/v1', key: e.LLM_API_KEY, model: e.LLM_MODEL || 'llama-3.3-70b-versatile' };
-  if (e.GROQ_API_KEY) return { url: 'https://api.groq.com/openai/v1', key: e.GROQ_API_KEY, model: e.LLM_MODEL || 'llama-3.3-70b-versatile' };
+  if (e.LLM_API_KEY) return { url: e.LLM_BASE_URL || 'https://api.groq.com/openai/v1', key: e.LLM_API_KEY, model: e.LLM_MODEL || 'openai/gpt-oss-120b' };
+  if (e.GROQ_API_KEY) return { url: 'https://api.groq.com/openai/v1', key: e.GROQ_API_KEY, model: e.LLM_MODEL || 'openai/gpt-oss-120b' };
   if (e.GEMINI_API_KEY) return { url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: e.GEMINI_API_KEY, model: e.LLM_MODEL || 'gemini-2.5-flash' };
   if (e.OPENROUTER_API_KEY) return { url: 'https://openrouter.ai/api/v1', key: e.OPENROUTER_API_KEY, model: e.LLM_MODEL || 'openai/gpt-4o-mini' };
   return null;
@@ -21,17 +21,19 @@ function llmConfig() {
 const PRICE_IN = Number(process.env.LLM_PRICE_IN_PER_M || 0);   // USD per 1M input tokens (0 = free tier)
 const PRICE_OUT = Number(process.env.LLM_PRICE_OUT_PER_M || 0);
 
-const AGENT_TOOLS = TOOLS.filter((t) => t.name !== 'place_order').map((t) => {
+const AGENT_TOOLS = TOOLS.filter((t) => !['place_order', 'get_profile'].includes(t.name)).map((t) => {
   const schema = z.toJSONSchema(z.object(t.input));
   delete schema.$schema;
-  return { type: 'function', function: { name: t.name, description: t.description, parameters: schema } };
+  const req = new Set(schema.required || []);
+  for (const [k, v] of Object.entries(schema.properties || {})) if (!req.has(k)) schema.properties[k] = { anyOf: [v, { type: 'null' }], description: v.description };
+  return { type: 'function', function: { name: t.name, description: t.description.split('. ').slice(0, 2).join('. '), parameters: schema } };
 });
 
 async function callLLM(cfg, messages) {
   for (let attempt = 0; attempt < 6; attempt++) {
     const r = await fetch(`${cfg.url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
-      body: JSON.stringify({ model: cfg.model, messages, tools: AGENT_TOOLS, tool_choice: 'auto', temperature: 0.2, max_tokens: 900 }),
+      body: JSON.stringify({ model: cfg.model, messages, tools: AGENT_TOOLS, tool_choice: 'auto', temperature: 0.2, max_tokens: 900, ...(/gpt-oss/.test(cfg.model) ? { reasoning_effort: 'low' } : {}) }),
     });
     if (r.ok) return r.json();
     const body = await r.text();
@@ -170,6 +172,7 @@ export async function genieChat(req, res) {
     if (c.messages.length > 30) c.messages = c.messages.slice(-30);
     while (c.messages.length && c.messages[0].role === 'tool') c.messages.shift();
     let previewThisTurn = null;
+    let cartChanged = false;
     for (let step = 0; step < 10; step++) {
       const data = await callLLM(cfg, [{ role: 'system', content: systemPrompt(u) }, ...c.messages]);
       usage.llm_calls++;
@@ -179,6 +182,17 @@ export async function genieChat(req, res) {
       const calls = msg.tool_calls || [];
       if (!calls.length) {
         let reply = (msg.content || '').trim() || 'Done.';
+        if (cartChanged && !c.pending && S.viewCart(u).items.length) {
+          try {
+            toolCalls++;
+            emit({ type: 'tool_call', name: 'preview_order', args: {}, by: 'app (cart changed)' });
+            const pv = S.previewOrder(u);
+            emit({ type: 'tool_result', name: 'preview_order', ok: true, result: summarize('preview_order', pv) });
+            previewThisTurn = pv;
+            c.pending = { confirmation_id: pv.confirmation_id, preview: pv, stage: 'await_yes' };
+            emit({ type: 'confirm', preview: pv, high_value: pv.high_value });
+          } catch (e) { emit({ type: 'tool_result', name: 'preview_order', ok: false, result: { error: e.code, message: e.message } }); }
+        }
         if (previewThisTurn && !/\?/.test(reply)) reply += '\n\nShall I place this order?';
         say(reply);
         break;
@@ -188,6 +202,7 @@ export async function genieChat(req, res) {
         toolCalls++;
         let args = {};
         try { args = JSON.parse(call.function.arguments || '{}') || {}; } catch { /* keep empty */ }
+        for (const k of Object.keys(args)) if (args[k] === null) delete args[k];
         const name = call.function.name;
         if (name === 'search_restaurants') { args.limit ??= 5; args.dishes_per_restaurant ??= 3; }
         emit({ type: 'tool_call', name, args });
@@ -207,8 +222,9 @@ export async function genieChat(req, res) {
           emit({ type: 'confirm', preview: result, high_value: result.high_value });
         }
         if (ok && ['add_to_cart', 'update_cart_item', 'remove_from_cart', 'clear_cart'].includes(name) && c.pending) { c.pending = null; emit({ type: 'confirm_cleared' }); }
-        const forModel = ok && name === 'preview_order' ? { ...result, confirmation_id: '(held by the app)' } : result;
-        c.messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(forModel).slice(0, 6000) });
+        c.messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(compact(name, result)).slice(0, 4000) });
+        if (ok && ['add_to_cart', 'update_cart_item', 'remove_from_cart', 'clear_cart'].includes(name)) cartChanged = true;
+        if (ok && name === 'preview_order') cartChanged = false;
       }
       if (step === 9) say('That took too many steps — could you rephrase?');
     }
@@ -225,5 +241,24 @@ function summarize(name, r) {
   if (name === 'get_menu') return { restaurant: r.restaurant.name, dishes: r.dishes.length, hidden_unsafe: r.hidden_unsafe_count, content_warning: r.restaurant.content_warning };
   if (r.cart) return { total: r.cart.total, items: r.cart.items.map((i) => `${i.quantity}× ${i.name}`) };
   if (name === 'preview_order') return { total: r.total, high_value: r.high_value, expires_in_seconds: r.expires_in_seconds };
+  return r;
+}
+
+// Compact view of tool results for the model (keeps prompts small on free-tier token limits).
+const dishRow = (d) => `${d.dish_id}|${d.name}|₹${d.price}|${d.veg_type}|spice${d.spice_level}|${d.eta_minutes}min|★${d.rating}${d.allergens?.length ? '|' + d.allergens.join('+') : ''}`;
+function compact(name, r) {
+  if (!r || r.error) return r;
+  if (name === 'search_restaurants') return {
+    applied: r.applied_constraints, excluded_counts: r.excluded_counts, notes: r.notes,
+    restaurants: r.restaurants.map((x) => ({ id: x.restaurant_id, name: x.name, cuisine: x.cuisine, rating: x.rating, open: x.accepting_orders, dishes: x.matching_dishes.map(dishRow) })),
+    safe_alternatives: (r.safe_alternatives || []).map((d) => `${d.restaurant_name}: ${dishRow(d)}`),
+  };
+  if (name === 'get_menu') return {
+    restaurant: { id: r.restaurant.restaurant_id, name: r.restaurant.name, cuisine: r.restaurant.cuisine, open: r.restaurant.accepting_orders, content_warning: r.restaurant.content_warning },
+    dishes: r.dishes.slice(0, 15).map(dishRow), hidden_unsafe_count: r.hidden_unsafe_count, note: r.note,
+  };
+  const cart = r.cart || (name === 'view_cart' ? r : null);
+  if (cart) return { added: r.added, cart: { restaurant: cart.restaurant?.name, items: cart.items.map((i) => `${i.dish_id}|${i.quantity}x ${i.name}|₹${i.line_total}|spice${i.spice_level}`), total: cart.total, eta_minutes: cart.eta_minutes, checks: cart.checks } };
+  if (name === 'preview_order') return { confirmation: 'held by the app; ask the user to confirm', items: r.items.map((i) => `${i.quantity}x ${i.name} ₹${i.line_total}`), total: r.total, eta_minutes: r.eta_minutes, delivery_address: r.delivery_address, high_value: r.high_value, within_profile_budget: r.within_profile_budget };
   return r;
 }
