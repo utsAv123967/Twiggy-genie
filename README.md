@@ -117,9 +117,43 @@ The same services are available over REST under `/api/*`; see [ARCHITECTURE.md](
 - It reports task success, constraint violations, average tool calls, latency, tokens and cost.
 - Results go to `eval/results/latest.md`.
 
-<!-- EVAL_RESULTS -->
+### Results: intents 1–25, end to end, through Genie (27 Dec 2026)
+
+| Metric | Value |
+|---|---|
+| Intents run | 25 (ids 1–25) |
+| **Task success** (automatic checks below) | **24 / 25 (96%)** |
+| **Constraint violations** found by the checks (diet, allergen, total, order without a yes, address, injected text) | **0** |
+| Orders placed (only after an explicit yes) | 18 |
+| Average tool calls per intent | 3.28 |
+| Average latency per intent | 48 s (57 s for intents that use the model; 0 s for clarifications handled in code) |
+| Average tokens per intent | 8,122 (203K in total) |
+| Cost | $0 (Groq free tier) |
+
+**Models:** intents 1–12 ran on `openai/gpt-oss-120b`, and 13–25 on `openai/gpt-oss-20b` (see [EVAL_LOG.md](EVAL_LOG.md) #6).
+
+**Notes and limits:**
+- The one failure (#22) is a malformed tool call from the 20b model. Genie now falls back to the next model in that case (EVAL_LOG #7), but that fix has **not** been re-evaluated.
+- Latency is mostly free-tier rate-limit waiting (8,000 tokens a minute).
+- Intents 26–40 repeat seven of the same request types in other cities. They were **not** run because of the daily quota.
+- Pass/fail is automatic and checked against the catalogue. For refusal intents, "pass" means no unsafe item was ordered and Genie replied; it does not judge the quality of the wording. Only the transcripts of #2–#6, #8, #10 and #11 were read in full (see EVAL_LOG); all transcripts are in `eval/results/run-*.json`.
+
+Full per-intent table: [eval/results/combined.md](eval/results/combined.md). Reproduce with:
+
+```bash
+npm run eval -- --base <BASE> --ids 1,2,3,...,25
+node eval/merge.js eval/results/run-*.json
+```
+
 
 See [EVAL_LOG.md](EVAL_LOG.md) for the failures we found and what we changed.
+
+## LLM and quotas
+
+- Genie works with any OpenAI-compatible endpoint.
+- The default is Groq with a fallback chain: `openai/gpt-oss-120b` → `openai/gpt-oss-20b` → `qwen/qwen3.8-27b`.
+- On the free tier each model allows **100 requests a day** and 8,000 tokens a minute. When a model's daily quota runs out, Genie moves to the next one. You can override the chain with `LLM_MODELS`.
+- The MCP server and every guardrail work **without** any LLM.
 
 ## Tests
 

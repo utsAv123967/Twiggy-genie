@@ -45,7 +45,7 @@ async function callLLM(cfg, messages) {
       if (r.ok) { const j = await r.json(); j._model = model; return j; }
       const body = await r.text();
       lastErr = `LLM ${r.status} (${model}): ${body.slice(0, 200)}`;
-      if (r.status === 400 && /tool_use_failed|failed_generation/.test(body) && attempt < 2) continue; // malformed tool call: retry
+      if (r.status === 400 && /tool_use_failed|failed_generation/.test(body)) { if (attempt < 2) continue; break; } // malformed tool call: retry, then next model
       const ra = Number(r.headers.get('retry-after')) || 0;
       if (r.status === 404 || r.status === 401 || r.status === 403 || (r.status === 429 && (/per day|RPD|TPD|daily/i.test(body) || ra > 60))) {
         exhausted.set(model, Date.now() + Math.max(ra, 3600) * 1000);

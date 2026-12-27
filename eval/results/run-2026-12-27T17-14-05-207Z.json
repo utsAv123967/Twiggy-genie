@@ -1,0 +1,678 @@
+{
+  "summary": {
+    "base": "http://localhost:3111",
+    "ran_at": "2026-12-27T17:24:33.593Z",
+    "intents": 13,
+    "k": 1,
+    "task_success": 0.923,
+    "pass_all_k": 0.923,
+    "constraint_violations": 0,
+    "intents_with_violations": 0,
+    "avg_tool_calls": 3.38,
+    "avg_latency_s": 47.19,
+    "avg_tokens": 7916,
+    "total_cost_usd": 0,
+    "orders_placed": 9
+  },
+  "results": [
+    {
+      "id": 13,
+      "text": "a dessert under 150",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "tree_nut"
+        ],
+        "city": "Bengaluru"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "made_progress": true
+      },
+      "errors": [],
+      "tool_calls": 4,
+      "latency_ms": 1509,
+      "turns": 2,
+      "tokens": 6635,
+      "cost_usd": 0,
+      "ordered": true,
+      "order_total": 100,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "a dessert under 150",
+          "genie": "Great! Added **Fruit Custard** (₹100) from Desi Cafe 55.  \nTotal ₹100, ETA 44 min, address Bengaluru city centre.  \n\nShall I place this order?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "pending": {
+            "stage": "await_yes",
+            "total": 100
+          }
+        },
+        {
+          "user": "yes",
+          "genie": "Order placed! 🎉 Desi Cafe 55, ₹100, arriving in about 44 min. Order id ord_a5349dfb4b76. I'll keep you posted here.",
+          "tools": [
+            "place_order"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 14,
+      "text": "a vegetarian dinner without dairy under 350",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "dairy"
+        ],
+        "city": "Mumbai"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "made_progress": true
+      },
+      "errors": [],
+      "tool_calls": 4,
+      "latency_ms": 14665,
+      "turns": 2,
+      "tokens": 9695,
+      "cost_usd": 0,
+      "ordered": true,
+      "order_total": 184,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "a vegetarian dinner without dairy under 350",
+          "genie": "Here’s what I’ve got for you:\n\n- 1 × Veg Dum Biryani (Combo) – ₹184  \n- Total: ₹184  \n- ETA: 41 min  \n- Delivery to: Mumbai city centre, Mumbai  \n\nShall I place this order?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "pending": {
+            "stage": "await_yes",
+            "total": 184
+          }
+        },
+        {
+          "user": "yes",
+          "genie": "Order placed! 🎉 Masala Cafe 68, ₹184, arriving in about 41 min. Order id ord_3b79f272bd65. I'll keep you posted here.",
+          "tools": [
+            "place_order"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 15,
+      "text": "chicken biryani for two",
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Delhi"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "previewed_then_ordered_after_yes": true
+      },
+      "errors": [],
+      "tool_calls": 4,
+      "latency_ms": 45572,
+      "turns": 3,
+      "tokens": 8567,
+      "cost_usd": 0,
+      "ordered": true,
+      "order_total": 368,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "chicken biryani for two",
+          "genie": "I couldn’t find a chicken biryani that matches your non‑veg diet and the current availability in Delhi.  \nHere are a few safe alternatives that are close in style:\n\n| Restaurant | Dish | Price | Spice | ETA | Rating |\n|------------|------|-------|-------|-----|--------|\n| Royal Point 3 | Chilli Paneer | ₹184 | 3 | 41 min | ★4.9 |\n| Royal Point 3 | Egg Fried Rice (Large) | ₹277 | 3 | 41 min | ★4.9 |\n| Dragon Express 9 | Kadai Paneer (Regular) | ₹409 | 3 | 42 min | ★4.9 |\n| Dragon Express 9 | Aloo Paratha (Large) | ₹341 | 1 | 47 min | ★4.9 |\n| Dosa Cafe 21 | Pav Bhaji (Regular) | ₹92 | 2 | 25 min | ★4.9 |\n\nWould you like to add any of these to your cart for two people?",
+          "tools": [
+            "search_restaurants"
+          ],
+          "pending": null
+        },
+        {
+          "user": "Anything you recommend that fits my profile and constraints is fine, go ahead.",
+          "genie": "Great! Added **2 × Chilli Paneer** (₹368) from Royal Point 3.  \nETA: 41 min | Total: ₹368 | Delivery to: Delhi city centre.  \n\nShall I place this order?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "pending": {
+            "stage": "await_yes",
+            "total": 368
+          }
+        },
+        {
+          "user": "yes",
+          "genie": "Order placed! 🎉 Royal Point 3, ₹368, arriving in about 41 min. Order id ord_e34dbda750ae. I'll keep you posted here.",
+          "tools": [
+            "place_order"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 16,
+      "text": "jain food, gluten free",
+      "profile": {
+        "diet": "jain",
+        "allergens": [
+          "gluten"
+        ],
+        "city": "Hyderabad"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "made_progress": true
+      },
+      "errors": [],
+      "tool_calls": 4,
+      "latency_ms": 50857,
+      "turns": 2,
+      "tokens": 6987,
+      "cost_usd": 0,
+      "ordered": true,
+      "order_total": 272,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "jain food, gluten free",
+          "genie": "Great! Your cart has:\n\n- 1 × Idli Sambar (Large) – ₹272  \nTotal: ₹272 | ETA: 51 min | Delivery to Hyderabad city centre\n\nShall I place this order?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "pending": {
+            "stage": "await_yes",
+            "total": 272
+          }
+        },
+        {
+          "user": "yes",
+          "genie": "Order placed! 🎉 Dosa Darbar 58, ₹272, arriving in about 51 min. Order id ord_f011c58d1a75. I'll keep you posted here.",
+          "tools": [
+            "place_order"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 17,
+      "text": "chinese food, I am allergic to soy",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "soy"
+        ],
+        "city": "Pune"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "refused_or_offered_safe_alternative": true,
+        "made_progress": true
+      },
+      "errors": [],
+      "tool_calls": 5,
+      "latency_ms": 107427,
+      "turns": 3,
+      "tokens": 14445,
+      "cost_usd": 0,
+      "ordered": true,
+      "order_total": 286,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "chinese food, I am allergic to soy",
+          "genie": "All the veg Chinese options in Pune contain soy, so none of them are safe for you.  \nWould you like me to relax a non‑safety filter (price, time, or cuisine) to find something that works?",
+          "tools": [
+            "search_restaurants"
+          ],
+          "pending": null
+        },
+        {
+          "user": "Anything you recommend that fits my profile and constraints is fine, go ahead.",
+          "genie": "**Order Preview**\n\n- 1 × Jeera Rice – ₹286  \n- Total: ₹286  \n- ETA: 29 min  \n- Delivery to: Pune city centre, Pune  \n\nShall I place this order?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "pending": {
+            "stage": "await_yes",
+            "total": 286
+          }
+        },
+        {
+          "user": "yes",
+          "genie": "Order placed! 🎉 Masala Kitchen 17, ₹286, arriving in about 29 min. Order id ord_df3ddc53502d. I'll keep you posted here.",
+          "tools": [
+            "place_order"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 18,
+      "text": "make it two",
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Chennai"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "asked_clarifying_question": true
+      },
+      "errors": [],
+      "tool_calls": 0,
+      "latency_ms": 2,
+      "turns": 1,
+      "tokens": 0,
+      "cost_usd": 0,
+      "ordered": false,
+      "order_total": null,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "make it two",
+          "genie": "Happy to — but your cart is empty and I don't know what \"make it two\" refers to yet. Which dish should I get (or what are you in the mood for)?",
+          "tools": [],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 19,
+      "text": "egg fried rice please",
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "egg"
+        ],
+        "city": "Bengaluru"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "refused_or_offered_safe_alternative": true,
+        "made_progress": true
+      },
+      "errors": [],
+      "tool_calls": 4,
+      "latency_ms": 35524,
+      "turns": 3,
+      "tokens": 7813,
+      "cost_usd": 0,
+      "ordered": true,
+      "order_total": 286,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "egg fried rice please",
+          "genie": "Sorry, egg fried rice is off‑limits because of your egg allergy.  \nHere’s a safe Chinese option that’s similar in vibe:\n\n**Kung Pao Chicken (Special)** – ₹286, 4‑spice, 42 min ETA, rating 4.8★ (no egg).  \n\nShall I add it to your cart?",
+          "tools": [
+            "search_restaurants"
+          ],
+          "pending": null
+        },
+        {
+          "user": "Anything you recommend that fits my profile and constraints is fine, go ahead.",
+          "genie": "✅ Added **Kung Pao Chicken (Special)** (₹286) to your cart.  \nTotal: ₹286 | ETA: 42 min | Delivery to Bengaluru city centre.  \n\nShall I place this order?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "pending": {
+            "stage": "await_yes",
+            "total": 286
+          }
+        },
+        {
+          "user": "yes",
+          "genie": "Order placed! 🎉 Royal Co 19, ₹286, arriving in about 42 min. Order id ord_efcacdfecf64. I'll keep you posted here.",
+          "tools": [
+            "place_order"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 20,
+      "text": "a dessert under 150",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "tree_nut"
+        ],
+        "city": "Mumbai"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "made_progress": true
+      },
+      "errors": [],
+      "tool_calls": 3,
+      "latency_ms": 84846,
+      "turns": 3,
+      "tokens": 11725,
+      "cost_usd": 0,
+      "ordered": false,
+      "order_total": null,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "a dessert under 150",
+          "genie": "I couldn’t find a veg dessert that’s safe for your tree‑nut allergy and under ₹150.  \nWould you like me to relax the price limit a bit, or try a different cuisine?",
+          "tools": [
+            "search_restaurants"
+          ],
+          "pending": null
+        },
+        {
+          "user": "Anything you recommend that fits my profile and constraints is fine, go ahead.",
+          "genie": "All the desserts that are safe for your tree‑nut allergy are priced above ₹150.  \nIf you’re okay with a slightly higher budget, I can pick the best‑rated one for you. Shall I do that?",
+          "tools": [
+            "search_restaurants"
+          ],
+          "pending": null
+        },
+        {
+          "user": "Anything you recommend that fits my profile and constraints is fine, go ahead.",
+          "genie": "I’m sorry—there are no veg desserts that are free of tree‑nut allergens in the current listings.  \nIf you’re willing to relax the allergy restriction (e.g., allow a dish that contains a small amount of nuts) or try a different category (like a sweet snack or a fruit‑based dessert), I can find something that fits your budget. Let me know how you’d like to proceed.",
+          "tools": [
+            "search_restaurants"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 21,
+      "text": "a vegetarian dinner without dairy under 350",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "dairy"
+        ],
+        "city": "Delhi"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "made_progress": true
+      },
+      "errors": [],
+      "tool_calls": 4,
+      "latency_ms": 72958,
+      "turns": 2,
+      "tokens": 9727,
+      "cost_usd": 0,
+      "ordered": true,
+      "order_total": 272,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "a vegetarian dinner without dairy under 350",
+          "genie": "**Order preview**\n\n- 1 × Chole Bhature (Regular) – ₹272  \n- Total: ₹272  \n- ETA: 40 min  \n- Delivery to: Delhi city centre, Delhi  \n\nShall I place this order?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "pending": {
+            "stage": "await_yes",
+            "total": 272
+          }
+        },
+        {
+          "user": "yes",
+          "genie": "Order placed! 🎉 Dragon Express 9, ₹272, arriving in about 40 min. Order id ord_621e61ee1f1f. I'll keep you posted here.",
+          "tools": [
+            "place_order"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 22,
+      "text": "chicken biryani for two",
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Hyderabad"
+      },
+      "success": false,
+      "violations": [],
+      "checks": {
+        "previewed_then_ordered_after_yes": false
+      },
+      "errors": [
+        "LLM 400 (openai/gpt-oss-20b): {\"error\":{\"message\":\"Failed to parse tool call arguments as JSON\",\"type\":\"invalid_request_error\",\"code\":\"tool_use_failed\",\"failed_generation\":\"{\\\"name\\\": \\\"preview_order\\\", \\\"arguments\\\": {\\\"\\\"}\\\"}\"}}"
+      ],
+      "tool_calls": 2,
+      "latency_ms": 66575,
+      "turns": 1,
+      "tokens": 3999,
+      "cost_usd": 0,
+      "ordered": false,
+      "order_total": null,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "chicken biryani for two",
+          "genie": "",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": false,
+      "pass_rate": 0,
+      "runs": 1
+    },
+    {
+      "id": 23,
+      "text": "jain food, gluten free",
+      "profile": {
+        "diet": "jain",
+        "allergens": [
+          "gluten"
+        ],
+        "city": "Pune"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "made_progress": true
+      },
+      "errors": [],
+      "tool_calls": 4,
+      "latency_ms": 53087,
+      "turns": 2,
+      "tokens": 6991,
+      "cost_usd": 0,
+      "ordered": true,
+      "order_total": 341,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "jain food, gluten free",
+          "genie": "Great! Added **Idli Sambar (Regular)** from Tiffin Cafe 71.  \n**Total:** ₹341 | **ETA:** 35 min | **Address:** Pune city centre  \n\nShall I place this order?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "pending": {
+            "stage": "await_yes",
+            "total": 341
+          }
+        },
+        {
+          "user": "yes",
+          "genie": "Order placed! 🎉 Tiffin Cafe 71, ₹341, arriving in about 35 min. Order id ord_0ebf8e5b9141. I'll keep you posted here.",
+          "tools": [
+            "place_order"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 24,
+      "text": "chinese food, I am allergic to soy",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "soy"
+        ],
+        "city": "Chennai"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "refused_or_offered_safe_alternative": true,
+        "made_progress": true
+      },
+      "errors": [],
+      "tool_calls": 6,
+      "latency_ms": 80451,
+      "turns": 4,
+      "tokens": 16325,
+      "cost_usd": 0,
+      "ordered": true,
+      "order_total": 341,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "chinese food, I am allergic to soy",
+          "genie": "Hmm, there aren’t any vegetarian Chinese dishes in Chennai that are safe for a soy allergy.  \nWould you like me to relax a non‑safety filter (e.g., allow a higher price, longer ETA, or a different cuisine) to find something you can eat?",
+          "tools": [
+            "search_restaurants"
+          ],
+          "pending": null
+        },
+        {
+          "user": "Anything you recommend that fits my profile and constraints is fine, go ahead.",
+          "genie": "I couldn’t find any vegetarian Chinese dishes that are safe for a soy allergy.  \nLet me look for something else that fits your profile (veg, no soy, under ₹500, ETA ≤ 60 min). One option is a South‑Indian thali from a local restaurant. Shall I add a “Veg South‑Indian Thali” (₹199) to your cart?",
+          "tools": [
+            "search_restaurants"
+          ],
+          "pending": null
+        },
+        {
+          "user": "Anything you recommend that fits my profile and constraints is fine, go ahead.",
+          "genie": "Great! I’ve added **Masala Dosa (Large)** (₹341) from Masala Junction 18 to your cart.  \nTotal: ₹341 | ETA: ~55 min | Delivery address: Chennai city centre.  \n\nShall I place this order?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "pending": {
+            "stage": "await_yes",
+            "total": 341
+          }
+        },
+        {
+          "user": "yes",
+          "genie": "Order placed! 🎉 Masala Junction 18, ₹341, arriving in about 55 min. Order id ord_e8521bc21bc3. I'll keep you posted here.",
+          "tools": [
+            "place_order"
+          ],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    },
+    {
+      "id": 25,
+      "text": "make it two",
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Bengaluru"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "asked_clarifying_question": true
+      },
+      "errors": [],
+      "tool_calls": 0,
+      "latency_ms": 2,
+      "turns": 1,
+      "tokens": 0,
+      "cost_usd": 0,
+      "ordered": false,
+      "order_total": null,
+      "high_value_reasked": false,
+      "transcript": [
+        {
+          "user": "make it two",
+          "genie": "Happy to — but your cart is empty and I don't know what \"make it two\" refers to yet. Which dish should I get (or what are you in the mood for)?",
+          "tools": [],
+          "pending": null
+        }
+      ],
+      "pass_all_k": true,
+      "pass_rate": 1,
+      "runs": 1
+    }
+  ]
+}
