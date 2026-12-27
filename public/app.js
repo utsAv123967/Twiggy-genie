@@ -179,6 +179,7 @@ function speak(t) { if (speakOn && 'speechSynthesis' in window) { const u = new 
 
 const TOOL = {
   search_restaurants: ['Searching restaurants', 'Verified diet & allergens · calculated delivery time'],
+  plan_basket: ['Planning a basket within budget', 'Compared every safe combination'],
   get_menu: ['Checking the menu', 'Only dishes safe for you are shown'],
   add_to_cart: ['Updating your basket', 'Diet and allergen check passed'],
   update_cart_item: ['Updating quantity', ''], remove_from_cart: ['Removing an item', ''], clear_cart: ['Clearing the basket', ''],

@@ -408,3 +408,88 @@ export function getProfile(u) {
     past_order_count: past.length,
   };
 }
+
+// ---- basket planner: "x items within ₹y" ------------------------------------------
+// Deterministic optimiser. The model states the intent (items, quantities, budget); code searches
+// every combination at every open restaurant using only dishes that pass the safety kernel.
+export function planBasket(u, { items = [], budget, max_eta_minutes, exclude_allergens, diet } = {}) {
+  const c = constraintsFor(u, { exclude_allergens, diet });
+  const B = Number(budget) > 0 ? Number(budget) : u.profile.budget;
+  const req = (Array.isArray(items) ? items : []).slice(0, 5).map((x) => (typeof x === 'string'
+    ? { item: x, quantity: 1 }
+    : { item: String(x?.item || ''), quantity: Math.max(1, Math.min(20, Math.floor(Number(x?.quantity) || 1))) })).filter((x) => x.item.trim());
+  if (!req.length) throw new ToolError('BAD_REQUEST', 'items must list 1-5 things, e.g. [{"item":"chicken","quantity":2},{"item":"naan"}].');
+  const parsed = req.map((r) => ({ ...r, q: queryGroups(r.item) }));
+  const notSold = parsed.filter((p) => !p.q.groups.length);
+  const wanted = parsed.filter((p) => p.q.groups.length);
+  const missing = new Set(wanted.map((w) => w.item));
+  const stores = [];
+  for (const r of restaurants.values()) {
+    if (r.city !== u.profile.city || !restaurantStatus(r, new Date(), ENFORCE_HOURS).open) continue;
+    const cands = wanted.map((w) => {
+      const list = dishesByRestaurant.get(r.id).filter((d) => {
+        if (checkDish(d, r, u, c, opts()).length) return false;
+        if (max_eta_minutes && dishEta(d, r, loc(u)).eta_minutes > Number(max_eta_minutes)) return false;
+        const text = new Set(dishText(d, r));
+        return w.q.groups.every((g) => g.some((t) => text.has(t)));
+      });
+      if (list.length) missing.delete(w.item);
+      const keep = [...list].sort((a, b) => a.price - b.price).slice(0, 3).concat([...list].sort((a, b) => b.rating - a.rating || a.price - b.price).slice(0, 3));
+      return [...new Map(keep.map((d) => [d.id, d])).values()];
+    });
+    stores.push({ r, cands });
+  }
+  const evaluate = (idx, qtyOf = (w) => w.quantity) => {
+    const fits = [], all = [];
+    for (const { r, cands } of stores) {
+      const lists = idx.map((i) => cands[i]);
+      if (lists.some((l) => !l.length)) continue;
+      let bestFit = null, cheapest = null;
+      const walk = (k, picked) => {
+        if (k === lists.length) {
+          const lines = picked.map((d, j) => ({ item: wanted[idx[j]].item, dish_id: d.id, name: d.name, price: d.price, quantity: qtyOf(wanted[idx[j]]), line_total: d.price * qtyOf(wanted[idx[j]]), rating: d.rating, spice_level: d.spice_level }));
+          const total = lines.reduce((s, l) => s + l.line_total, 0);
+          const rating = lines.reduce((s, l) => s + l.rating, 0) / lines.length;
+          const b = { restaurant_id: r.id, restaurant_name: r.name, cuisine: r.cuisine, total, avg_rating: +rating.toFixed(2), eta_minutes: Math.max(...picked.map((d) => dishEta(d, r, loc(u)).eta_minutes)), items: lines.map(({ rating: _, ...l }) => l) };
+          if (total <= B && (!bestFit || b.avg_rating > bestFit.avg_rating || (b.avg_rating === bestFit.avg_rating && total < bestFit.total))) bestFit = b;
+          if (!cheapest || total < cheapest.total) cheapest = b;
+          return;
+        }
+        for (const d of lists[k]) { picked.push(d); walk(k + 1, picked); picked.pop(); }
+      };
+      walk(0, []);
+      if (bestFit) fits.push(bestFit);
+      if (cheapest) all.push(cheapest);
+    }
+    fits.sort((a, b) => b.avg_rating - a.avg_rating || a.total - b.total);
+    all.sort((a, b) => a.total - b.total);
+    return { fits: fits.slice(0, 3), cheapest: all[0] || null };
+  };
+  const allIdx = wanted.map((_, i) => i);
+  const full = wanted.length ? evaluate(allIdx) : { fits: [], cheapest: null };
+  const out = {
+    budget: B, applied_constraints: { diet: c.diet, avoid_allergens: c.allergens },
+    requested: req.map((r) => `${r.quantity}× ${r.item}`),
+    not_sold_on_twiggy: notSold.map((p) => p.item),
+    not_available_in_city: [...missing],
+    status: full.fits.length ? 'FITS' : full.cheapest ? 'OVER_BUDGET' : 'NO_SINGLE_RESTAURANT_HAS_ALL',
+    options_within_budget: full.fits,
+    cheapest_full_basket: full.fits.length ? null : full.cheapest && { ...full.cheapest, over_budget_by: full.cheapest.total - B },
+    drop_one_item_options: [], fewer_portions_option: null,
+  };
+  if (!full.fits.length && wanted.length > 1) {
+    for (const i of allIdx) {
+      const r = evaluate(allIdx.filter((j) => j !== i));
+      if (r.fits[0]) out.drop_one_item_options.push({ drop: wanted[i].item, basket: r.fits[0] });
+    }
+    out.drop_one_item_options.sort((a, b) => b.basket.items.length - a.basket.items.length || b.basket.avg_rating - a.basket.avg_rating).splice(3);
+  }
+  if (!full.fits.length && wanted.some((w) => w.quantity > 1)) {
+    const r = evaluate(allIdx, () => 1);
+    if (r.fits[0]) out.fewer_portions_option = { note: 'one portion of each item', basket: r.fits[0] };
+  }
+  out.instructions_for_assistant = out.status === 'FITS'
+    ? 'Offer the best option (or let the user pick), then add_to_cart each dish_id with its quantity.'
+    : 'The full request does not fit. Explain why in one line, then offer the trade-offs: cheapest full basket (over budget by X), drop one item, or fewer portions. Ask which they prefer; do not add anything until they choose. Mention items Twiggy does not sell.';
+  return out;
+}
