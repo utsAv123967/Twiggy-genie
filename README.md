@@ -6,7 +6,7 @@ Twiggy Genie has three parts:
 - **Twiggy MCP server**: a remote MCP server (Streamable HTTP, bearer token per user) that any MCP client can use.
 - **Genie**: Twiggy's own chat agent. It uses the same tools and adds a live cart panel, a visible tool-call trace, live order tracking, voice and Hinglish.
 
-**Live app:** `<DEPLOYED_URL>` · **MCP endpoint:** `<DEPLOYED_URL>/mcp`
+**Live app:** https://twiggy-genie-b4hx.onrender.com · **MCP endpoint:** https://twiggy-genie-b4hx.onrender.com/mcp
 
 ## How it works
 
