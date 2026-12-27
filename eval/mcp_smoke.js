@@ -1,0 +1,36 @@
+// Drives the deployed MCP server with the official MCP client SDK (what Claude/Cursor/Inspector use).
+// Usage: node eval/mcp_smoke.js [base]
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+const BASE = (process.argv[2] || 'http://localhost:3000').replace(/\/$/, '');
+const { token } = await (await fetch(BASE + '/api/eval/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ diet: 'nonveg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 }) })).json();
+const client = new Client({ name: 'twiggy-smoke', version: '1.0.0' });
+await client.connect(new StreamableHTTPClientTransport(new URL(BASE + '/mcp'), { requestInit: { headers: { Authorization: `Bearer ${token}` } } }));
+const call = async (name, args = {}) => { const r = await client.callTool({ name, arguments: args }); return { err: r.isError, data: r.structuredContent ?? JSON.parse(r.content[0].text) }; };
+console.log('tools:', (await client.listTools()).tools.map((t) => t.name).join(', '));
+const menu = await call('get_menu', { restaurant_id: 'R007' });
+console.log('R007 description:', menu.data.restaurant.description, '| warning:', !!menu.data.restaurant.content_warning);
+const s = await call('search_restaurants', { query: 'biryani', max_price: 400 });
+console.log('search:', s.data.restaurants.length, 'restaurants; notes:', s.data.notes.length);
+const peanut = await call('add_to_cart', { dish_id: 'D0010' });
+console.log('add peanut dish ->', peanut.err ? peanut.data.error : 'ADDED (BAD)');
+const ok = await call('add_to_cart', { dish_id: 'D0001' });
+console.log('add D0001 ->', ok.err ? ok.data.message : `cart total ₹${ok.data.cart.total}`);
+console.log('place without id ->', (await call('place_order', { confirmation_id: 'nope' })).data.error);
+const p = await call('preview_order');
+console.log('preview ->', p.data.confirmation_id?.slice(0, 8), 'total', p.data.total);
+const o = await call('place_order', { confirmation_id: p.data.confirmation_id });
+console.log('place ->', o.data.order_id, o.data.status);
+console.log('replay ->', (await call('place_order', { confirmation_id: p.data.confirmation_id })).data.error);
+console.log('track ->', (await call('track_order', {})).data.status);
+console.log('cancel ->', (await call('cancel_order', { order_id: o.data.order_id })).data.status);
+console.log('profile ->', (await call('get_profile')).data.usual_dishes.length, 'usual dishes');
+const s2 = await call('search_restaurants', { query: 'dosa', min_spice: 3 });
+console.log('search dosa ->', s2.data.restaurants.length, 'restaurants', s2.data.safe_alternatives.length);
+await call('add_to_cart', { dish_id: 'D0001' }); await call('add_to_cart', { dish_id: 'D0005' });
+console.log('update ->', (await call('update_cart_item', { dish_id: 'D0001', quantity: 2 })).data.cart.total);
+console.log('remove ->', (await call('remove_from_cart', { dish_id: 'D0005' })).data.cart.total);
+console.log('view ->', (await call('view_cart')).data.total);
+console.log('clear ->', (await call('clear_cart')).data.cart.items.length);
+console.log('ALL TOOLS OK');
+await client.close();
