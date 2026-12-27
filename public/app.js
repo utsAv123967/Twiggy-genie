@@ -242,7 +242,7 @@ function searchCards(col, res) {
     const dishes = cards.flatMap((r) => (r.dishes || []).slice(0, 1).map((d) => ({ ...d, restaurant_name: r.name }))).slice(0, 3);
     if (dishes.length) { const dl = document.createElement('div'); dl.className = 'dishes'; dl.innerHTML = dishes.map(dishCard).join(''); col.appendChild(dl); }
   } else if (res.alt_dishes?.length) {
-    const dl = document.createElement('div'); dl.className = 'dishes'; dl.innerHTML = `<div class="small muted">Safe alternatives</div>` + res.alt_dishes.map(dishCard).join(''); col.appendChild(dl);
+    const dl = document.createElement('div'); dl.className = 'dishes'; dl.innerHTML = `<div class="small muted">Closest safe options</div>` + res.alt_dishes.map(dishCard).join(''); col.appendChild(dl);
   }
 }
 function confirmCard(col, p, hv) {

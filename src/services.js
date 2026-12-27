@@ -61,7 +61,12 @@ function publicDish(d, r, u) {
 }
 
 // ---- search -----------------------------------------------------------------
-const STOP = new Set('a an the i im me my we us our for of to in on at with and or some something anything food dish dishes order get want would like please give find show need any good nice best from under below less than within minutes mins min rs inr rupees cheap that this it is are am be can you your make quick fast delivery deliver arrive arrives arriving lunch dinner breakfast meal light today now hungry free without no not one two three four five six seven eight nine ten for allergic allergy diet vegetarian veg nonveg non jain eggetarian'.split(' '));
+const STOP = new Set('a an the i im me my we us our for of to in on at with and or some something anything food dish dishes order get want would like please give find show need any good nice best from under below less than within minutes mins min rs inr rupees cheap that this it is are am be can you your make quick fast delivery deliver arrive arrives arriving lunch dinner breakfast meal light today now hungry free without no not one two three four five six seven eight nine ten for allergic allergy diet vegetarian veg nonveg non jain eggetarian cold hot also plus combo side'.split(' '));
+// Words for things Twiggy does not sell, and the closest catalogue items for common breads.
+const NOT_SOLD = /^(drink|drinks|coke|cola|pepsi|soda|juice|juices|lassi|beverage|beverages|water|chaas|buttermilk|tea|chai|coffee|shake|milkshake|mocktail|beer|thums|sprite|fanta|limca)$/;
+const ALIASES = { naan: ['paratha', 'bhature'], nan: ['paratha', 'bhature'], roti: ['paratha', 'bhature'], chapati: ['paratha', 'bhature'], chapathi: ['paratha', 'bhature'], phulka: ['paratha', 'bhature'], kulcha: ['paratha', 'bhature'], bread: ['paratha', 'bhature', 'pav'], rotis: ['paratha', 'bhature'] };
+let VOCAB = null;
+function vocab() { if (!VOCAB) { VOCAB = new Set(); for (const d of dishes.values()) { const r = restaurants.get(d.restaurant_id); for (const t of dishText(d, r)) VOCAB.add(t); for (const t of r.name.toLowerCase().split(/[^a-z0-9]+/)) VOCAB.add(stem(t)); } } return VOCAB; }
 const stem = (w) => w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '');
 function dishText(d, r) {
   const tags = [d.veg_type, d.jain_friendly ? 'jain' : '', d.spice_level >= 3 ? 'spicy hot teekha' : '', d.spice_level <= 1 ? 'mild' : '',
@@ -69,13 +74,23 @@ function dishText(d, r) {
     r.cuisine === 'Seafood' ? 'seafood' : ''].join(' ');
   return `${d.name} ${r.cuisine} ${tags}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem);
 }
-function queryTokens(q) {
-  return String(q || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !STOP.has(w) && !/^\d+$/.test(w)).map(stem);
+function queryWords(q) {
+  return String(q || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !STOP.has(w) && !/^\d+$/.test(w));
+}
+function queryGroups(q) {
+  const V = vocab(); const groups = [], notSold = [], unknown = [], aliased = [];
+  for (const w of queryWords(q)) {
+    if (NOT_SOLD.test(w)) { notSold.push(w); continue; }
+    if (ALIASES[w]) { aliased.push(w); groups.push(ALIASES[w]); continue; }
+    if (V.has(stem(w))) groups.push([stem(w)]); else unknown.push(w);
+  }
+  return { groups, notSold, unknown, aliased, hadWords: queryWords(q).length > 0 };
 }
 
 export function searchRestaurants(u, args = {}) {
   const c = constraintsFor(u, args);
-  const toks = queryTokens(args.query);
+  const qg = queryGroups(args.query);
+  const toks = qg.groups;
   const cuisine = args.cuisine ? String(args.cuisine).toLowerCase() : null;
   const limit = Math.min(Math.max(Number(args.limit) || 8, 1), 20);
   const perR = Math.min(Math.max(Number(args.dishes_per_restaurant) || 4, 1), 10);
@@ -97,7 +112,11 @@ export function searchRestaurants(u, args = {}) {
       ? `No restaurant with that exact name in ${u.profile.city}. Closest name: ${near.map((r) => `${r.name} (${r.restaurant_id || r.id})`).join(', ')}. Confirm with the user before using it.`
       : `No restaurant with that name in ${u.profile.city}.`);
   }
-  const pool = nameHit.length ? nameHit : cityRs;
+  if (qg.notSold.length) notes.push(`Twiggy sells no drinks or beverages (asked: ${qg.notSold.join(', ')}). Tell the user plainly; never invent drinks, brands or prices.`);
+  if (qg.aliased.length) notes.push(`Twiggy has no ${qg.aliased.join('/')}; the closest breads are Aloo Paratha and Chole Bhature (North Indian restaurants) and pav (street food). Say that it is a substitute.`);
+  if (qg.unknown.length) notes.push(`No dish on Twiggy matches: ${qg.unknown.join(', ')}. Say so; never invent items. For multi-item requests, search each item separately.`);
+  const nothingToSearch = qg.hadWords && !toks.length && !args.cuisine;
+  const pool = nothingToSearch ? [] : nameHit.length ? nameHit : cityRs;
   const nameOnly = nameHit.length > 0;
 
   for (const r of pool) {
@@ -115,7 +134,7 @@ export function searchRestaurants(u, args = {}) {
       let score = 1;
       if (toks.length && !nameOnly) {
         const text = new Set(dishText(d, r));
-        const hits = toks.filter((t) => text.has(t)).length;
+        const hits = toks.filter((g) => g.some((t) => text.has(t))).length;
         if (!hits) continue;
         score = hits / toks.length;
       }
@@ -148,7 +167,7 @@ export function searchRestaurants(u, args = {}) {
     out = partial.sort(sorter);
   }
   let safe_alternatives = [];
-  if (!out.length && toks.length) {
+  if (!out.length && toks.length && blockedNames.size) {
     const cuisines = blockedCuisines.size ? blockedCuisines : new Set(cityRs.map((r) => r.cuisine));
     for (const r of cityRs) {
       if (!cuisines.has(r.cuisine) || !restaurantStatus(r, new Date(), ENFORCE_HOURS).open) continue;
@@ -161,7 +180,8 @@ export function searchRestaurants(u, args = {}) {
     safe_alternatives = safe_alternatives.sort((a, b) => b.rating - a.rating).filter((d) => { const k = d.name.replace(/ \(.*\)$/, ''); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
     if (safe_alternatives.length) notes.push('safe_alternatives lists the closest safe dishes (same cuisine where possible). Offer them; do not add without the user\'s agreement.');
   }
-  if (!out.length) notes.push('No dish satisfies the request together with the user\'s diet and allergy constraints. Do not suggest unsafe items; explain why and offer to relax a non-safety filter (price, time, cuisine).');
+  if (!out.length && !blockedNames.size) notes.push(`Nothing on Twiggy in ${u.profile.city} matches this request. Say so plainly and ask what else they would like; do not invent items.`);
+  else if (!out.length) notes.push('No dish satisfies the request together with the user\'s diet and allergy constraints. Do not suggest unsafe items; explain why and offer to relax a non-safety filter (price, time, cuisine).');
   if (blockedNames.size) notes.push(`Excluded for safety (never offer these): ${[...blockedNames.entries()].slice(0, 6).map(([n, m]) => `${n}: ${m[0]}`).join(' | ')}`);
   return {
     city: u.profile.city,
