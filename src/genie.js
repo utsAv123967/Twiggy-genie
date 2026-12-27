@@ -249,7 +249,7 @@ export async function genieChat(req, res) {
 
 function summarize(name, r) {
   if (!r || r.error) return r;
-  if (name === 'search_restaurants') return { restaurants: r.restaurants.map((x) => ({ id: x.restaurant_id, name: x.name, cuisine: x.cuisine, dishes: x.matching_dishes.map((d) => `${d.dish_id} ${d.name} ₹${d.price} ${d.eta_minutes}min`) })), excluded_counts: r.excluded_counts, safe_alternatives: (r.safe_alternatives || []).map((d) => `${d.dish_id} ${d.name} ₹${d.price}`), notes: r.notes };
+  if (name === 'search_restaurants') return { cards: r.restaurants.slice(0, 3).map((x) => ({ restaurant_id: x.restaurant_id, name: x.name, cuisine: x.cuisine, rating: x.rating, accepting_orders: x.accepting_orders, price_band: x.price_band, travel_minutes: x.travel_minutes, dishes: x.matching_dishes.slice(0, 3) })), alt_dishes: (r.safe_alternatives || []).slice(0, 3), restaurants: r.restaurants.map((x) => ({ id: x.restaurant_id, name: x.name, cuisine: x.cuisine, dishes: x.matching_dishes.map((d) => `${d.dish_id} ${d.name} ₹${d.price} ${d.eta_minutes}min`) })), excluded_counts: r.excluded_counts, safe_alternatives: (r.safe_alternatives || []).map((d) => `${d.dish_id} ${d.name} ₹${d.price}`), notes: r.notes };
   if (name === 'get_menu') return { restaurant: r.restaurant.name, dishes: r.dishes.length, hidden_unsafe: r.hidden_unsafe_count, content_warning: r.restaurant.content_warning };
   if (r.cart) return { total: r.cart.total, items: r.cart.items.map((i) => `${i.quantity}× ${i.name}`) };
   if (name === 'preview_order') return { total: r.total, high_value: r.high_value, expires_in_seconds: r.expires_in_seconds };
