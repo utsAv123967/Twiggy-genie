@@ -10,14 +10,18 @@ import { AFFIRMATIVE, NEGATIVE, HIGH_VALUE_LIMIT, istMinutes } from './kernel.js
 import { logEvent } from './store.js';
 
 // ---- LLM config (any OpenAI-compatible endpoint: Groq, Gemini, OpenRouter, OpenAI) ----
+// LLM_MODELS is a fallback chain: when one model's (daily) quota is exhausted, the next one is used.
+const GROQ_CHAIN = 'openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b';
 function llmConfig() {
   const e = process.env;
-  if (e.LLM_API_KEY) return { url: e.LLM_BASE_URL || 'https://api.groq.com/openai/v1', key: e.LLM_API_KEY, model: e.LLM_MODEL || 'openai/gpt-oss-120b' };
-  if (e.GROQ_API_KEY) return { url: 'https://api.groq.com/openai/v1', key: e.GROQ_API_KEY, model: e.LLM_MODEL || 'openai/gpt-oss-120b' };
-  if (e.GEMINI_API_KEY) return { url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: e.GEMINI_API_KEY, model: e.LLM_MODEL || 'gemini-2.5-flash' };
-  if (e.OPENROUTER_API_KEY) return { url: 'https://openrouter.ai/api/v1', key: e.OPENROUTER_API_KEY, model: e.LLM_MODEL || 'openai/gpt-4o-mini' };
+  const models = (d) => (e.LLM_MODELS || e.LLM_MODEL || d).split(',').map((x) => x.trim()).filter(Boolean);
+  if (e.LLM_API_KEY) return { url: e.LLM_BASE_URL || 'https://api.groq.com/openai/v1', key: e.LLM_API_KEY.trim(), models: models(GROQ_CHAIN) };
+  if (e.GROQ_API_KEY) return { url: 'https://api.groq.com/openai/v1', key: e.GROQ_API_KEY.trim(), models: models(GROQ_CHAIN) };
+  if (e.GEMINI_API_KEY) return { url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: e.GEMINI_API_KEY.trim(), models: models('gemini-2.5-flash') };
+  if (e.OPENROUTER_API_KEY) return { url: 'https://openrouter.ai/api/v1', key: e.OPENROUTER_API_KEY.trim(), models: models('openai/gpt-4o-mini') };
   return null;
 }
+const exhausted = new Map(); // model -> unix ms until which it is skipped
 const PRICE_IN = Number(process.env.LLM_PRICE_IN_PER_M || 0);   // USD per 1M input tokens (0 = free tier)
 const PRICE_OUT = Number(process.env.LLM_PRICE_OUT_PER_M || 0);
 
@@ -30,22 +34,29 @@ const AGENT_TOOLS = TOOLS.filter((t) => !['place_order', 'get_profile'].includes
 });
 
 async function callLLM(cfg, messages) {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const r = await fetch(`${cfg.url}/chat/completions`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
-      body: JSON.stringify({ model: cfg.model, messages, tools: AGENT_TOOLS, tool_choice: 'auto', temperature: 0.2, max_tokens: 900, ...(/gpt-oss/.test(cfg.model) ? { reasoning_effort: 'low' } : {}) }),
-    });
-    if (r.ok) return r.json();
-    const body = await r.text();
-    if (r.status === 400 && /tool_use_failed|failed_generation/.test(body) && attempt < 2) continue; // Groq: malformed tool call, retry
-    if (r.status === 429 || r.status >= 500) {
-      const ra = Number(r.headers.get('retry-after')) || Math.min(30, 2 ** attempt * 2);
-      await new Promise((res) => setTimeout(res, ra * 1000));
-      continue;
+  let lastErr = 'no model available';
+  for (const model of cfg.models) {
+    if ((exhausted.get(model) || 0) > Date.now()) continue;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const r = await fetch(`${cfg.url}/chat/completions`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
+        body: JSON.stringify({ model, messages, tools: AGENT_TOOLS, tool_choice: 'auto', temperature: 0.2, max_tokens: 900, ...(/gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}) }),
+      });
+      if (r.ok) { const j = await r.json(); j._model = model; return j; }
+      const body = await r.text();
+      lastErr = `LLM ${r.status} (${model}): ${body.slice(0, 200)}`;
+      if (r.status === 400 && /tool_use_failed|failed_generation/.test(body) && attempt < 2) continue; // malformed tool call: retry
+      const ra = Number(r.headers.get('retry-after')) || 0;
+      if (r.status === 404 || r.status === 401 || r.status === 403 || (r.status === 429 && (/per day|RPD|TPD|daily/i.test(body) || ra > 60))) {
+        exhausted.set(model, Date.now() + Math.max(ra, 3600) * 1000);
+        console.warn(`model ${model} unavailable (${r.status}); falling back`);
+        break; // next model
+      }
+      if (r.status === 429 || r.status >= 500) { await new Promise((res) => setTimeout(res, Math.min(20, ra || 2 ** attempt * 2) * 1000)); continue; }
+      throw new Error(lastErr);
     }
-    throw new Error(`LLM ${r.status}: ${body.slice(0, 300)}`);
   }
-  throw new Error('LLM rate-limited; try again in a minute.');
+  throw new Error(`The assistant is busy (LLM quota). Please try again shortly. [${lastErr}]`);
 }
 
 // ---- conversation state (in memory, per user) ----
@@ -176,12 +187,13 @@ export async function genieChat(req, res) {
     for (let step = 0; step < 10; step++) {
       const data = await callLLM(cfg, [{ role: 'system', content: systemPrompt(u) }, ...c.messages]);
       usage.llm_calls++;
+      usage.model = data._model;
       usage.prompt_tokens += data.usage?.prompt_tokens || 0;
       usage.completion_tokens += data.usage?.completion_tokens || 0;
       const msg = data.choices?.[0]?.message || {};
       const calls = msg.tool_calls || [];
       if (!calls.length) {
-        let reply = (msg.content || '').trim() || 'Done.';
+        let reply = (msg.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim() || 'Done.';
         if (cartChanged && !c.pending && S.viewCart(u).items.length) {
           try {
             toolCalls++;
