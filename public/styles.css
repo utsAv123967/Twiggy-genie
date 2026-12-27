@@ -317,7 +317,7 @@ pre.code { font: 12px/1.5 ui-monospace, Consolas, monospace; background: var(--i
   #mnav button.on { color: var(--forest); }
   #cartPane { position: fixed; inset: auto 0 0 0; height: 82vh; z-index: 55; border-radius: 22px 22px 0 0; border: 0; box-shadow: var(--sh-3); transform: translateY(105%); transition: transform .35s var(--ease); display: flex !important; }
   #cartPane.on { transform: none; }
-  #cartFab { display: flex; position: fixed; right: 16px; bottom: 84px; z-index: 30; height: 48px; padding: 0 18px; border-radius: 999px; background: var(--forest); color: #fff; align-items: center; gap: 8px; font-weight: 700; box-shadow: var(--sh-3); }
+  #cartFab { display: flex; position: fixed; right: 16px; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 30; height: 48px; padding: 0 18px; border-radius: 999px; background: var(--forest); color: #fff; align-items: center; gap: 8px; font-weight: 700; box-shadow: var(--sh-3); }
   #cartFab[hidden] { display: none; }
   #auth { grid-template-columns: 1fr; } .auth-art { padding: 28px; } .auth-art h2 { font-size: 36px; } .auth-tiles { display: none; }
   .page { padding: 24px 18px 40px; } .pgrid { grid-template-columns: 1fr; } .panel.wide { grid-column: auto; }
