@@ -112,7 +112,7 @@ export function checkDish(dish, restaurant, user, constraints, opts = {}) {
   if (restaurant) {
     const st = restaurantStatus(restaurant, opts.now, opts.enforceHours);
     if (!st.open) v.push({ code: 'CLOSED', message: `${restaurant.name}: ${st.reason}` });
-    if (user && user.profile && restaurant.city !== user.profile.city) {
+    if (opts.enforceCity && user && user.profile && restaurant.city !== user.profile.city) {
       v.push({ code: 'CITY', message: `${restaurant.name} is in ${restaurant.city}; your delivery address is in ${user.profile.city}.` });
     }
   }

@@ -70,7 +70,7 @@ export const TOOLS = [
   },
   {
     name: 'add_to_cart', title: 'Add dish to cart',
-    description: 'Add a dish (by dish_id, e.g. D0001) to the user\'s cart. The server refuses dishes that break the user\'s diet or allergens, dishes from closed restaurants, and dishes outside the user\'s city, returning safe_alternatives. One restaurant per cart.',
+    description: 'Add a dish (by dish_id, e.g. D0001) to the user\'s cart. The server refuses dishes that break the user\'s diet or allergens, and dishes from closed restaurants, returning safe_alternatives. One restaurant per cart.',
     input: { dish_id: z.string(), quantity: z.number().int().min(1).max(50).optional().describe('Default 1'), replace_cart: z.boolean().optional().describe('Empty a cart from another restaurant first (only after the user agrees).'), exclude_allergens: allergenList, diet: dietParam },
     output: { added: z.object({ dish_id: z.string(), name: z.string(), quantity: z.number() }), cart: Cart },
     annotations: RW, run: (u, a) => S.addToCart(u, a),

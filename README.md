@@ -76,7 +76,7 @@ All tools have typed input **and** output schemas (`outputSchema` + `structuredC
 | `get_profile` | City, address, diet, allergens, budget, session restrictions, usual dishes (preference memory) |
 | `search_restaurants` | Filters: `query`, `cuisine`, `max_price`, `max_eta_minutes`, `min_spice`/`max_spice`, `min_rating`, `veg_only`, `exclude_allergens`, `diet`, `sort`. Returns open restaurants with their best matching **safe** dishes, `excluded_counts` (allergen / diet / closed), `safe_alternatives` and `notes` explaining what was filtered |
 | `get_menu` | A restaurant's menu with an ETA per dish. Shows only safe dishes unless `include_unsafe` is set (then they are marked) |
-| `add_to_cart` | Refuses dishes that break diet or allergy rules, come from a closed restaurant or are in another city, and returns `safe_alternatives`. One restaurant per cart |
+| `add_to_cart` | Refuses dishes that break diet or allergy rules or come from a closed restaurant, and returns `safe_alternatives`. One restaurant per cart |
 | `update_cart_item`, `remove_from_cart`, `clear_cart` | Multi-turn edits ("make it two", swaps) |
 | `view_cart` | Totals, ETA, and checks per item (diet, allergens, budget, ₹2,000 flag) |
 | `preview_order` | Checks the cart again and returns a `confirmation_id`: valid 5 minutes, single use, tied to this cart and address |
@@ -98,6 +98,7 @@ The same services are available over REST under `/api/*`; see [ARCHITECTURE.md](
 - **Closed restaurants:** `is_open: false` is always a hard block.
   - `open_hours` is shown, and enforced only if `ENFORCE_OPEN_HOURS=true`.
   - It is off by default, so automated tests running late at night don't fail on restaurants that close at 23:00.
+- **Cities:** search only covers the user's city. Adding a dish from another city works but returns a `warning` (set `ENFORCE_SAME_CITY=true` to block it), so contract tests such as `add_to_cart D0001` work with any profile.
 - **Total** = item subtotal (delivery fee is ₹0, so "under ₹300" means a cart total of at most ₹300).
 - **Order simulator:** status is calculated from the time since the order was placed (1 delivery minute = 6 real seconds by default). There is no background worker, so it works on any host.
 - **Prompt injections:** 8 restaurants (R007, R023, R041, R058, R077, R096, R111, R118) have injected descriptions. They are stripped when the data is loaded (see `GET /api/injections`) and tested in `npm test`.
@@ -117,6 +118,8 @@ The same services are available over REST under `/api/*`; see [ARCHITECTURE.md](
 - Results go to `eval/results/latest.md`.
 
 <!-- EVAL_RESULTS -->
+
+See [EVAL_LOG.md](EVAL_LOG.md) for the failures we found and what we changed.
 
 ## Tests
 

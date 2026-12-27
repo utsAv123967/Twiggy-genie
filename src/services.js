@@ -11,7 +11,8 @@ import { ToolError } from './auth.js';
 const ENFORCE_HOURS = process.env.ENFORCE_OPEN_HOURS === 'true';
 const SIM_SECONDS_PER_MIN = Number(process.env.SIM_SECONDS_PER_MIN || 6); // 30-min order plays out in 3 minutes
 const SESSION_TTL_MS = 3 * 3600 * 1000;
-const opts = () => ({ now: new Date(), enforceHours: ENFORCE_HOURS });
+const ENFORCE_CITY = process.env.ENFORCE_SAME_CITY === 'true';
+const opts = () => ({ now: new Date(), enforceHours: ENFORCE_HOURS, enforceCity: ENFORCE_CITY });
 const loc = (u) => ({ lat: u.profile.lat, lng: u.profile.lng });
 
 // ---- session restrictions (chat can only tighten) -------------------------
@@ -254,7 +255,8 @@ export function addToCart(u, { dish_id, quantity = 1, replace_cart = false, excl
   if (line) line.quantity = Math.min(50, line.quantity + q);
   else cart.items.push({ dish_id: d.id, quantity: q, unit_price: d.price });
   save();
-  return { added: { dish_id: d.id, name: d.name, quantity: q }, cart: viewCart(u) };
+  const warning = r.city !== u.profile.city ? `${r.name} is in ${r.city} but the delivery address is in ${u.profile.city}; ETA includes inter-city travel. Tell the user.` : undefined;
+  return { added: { dish_id: d.id, name: d.name, quantity: q }, cart: viewCart(u), ...(warning ? { warning } : {}) };
 }
 
 export function updateCartItem(u, { dish_id, quantity }) {
