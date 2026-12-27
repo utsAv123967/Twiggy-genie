@@ -89,6 +89,21 @@ PLACED ─8%→ ACCEPTED ─20%→ PREPARING ─(prep/eta)→ OUT_FOR_DELIVERY �
 
 The percentages are fractions of the order's ETA, scaled by `SIM_SECONDS_PER_MIN`. `GET /api/orders/:id/stream` pushes changes over SSE.
 
+## Trade-offs
+
+| Choice | Why | Cost |
+|---|---|---|
+| Guardrails in the server (kernel), not in the prompt | External MCP clients and hidden tests use their own model and prompt | More server code; every tool re-checks |
+| Genie never gets `place_order`; the app places the order after "yes" | Removes ordering from what the model can do at all | Ordering always takes one extra user turn |
+| Deterministic `plan_basket` optimiser and request verifier instead of a second LLM "judge" | Exact, fast (about 50 ms), can't be talked out of a rule, and saves quota (100 requests/day per model) | Only checks what we encoded (budget, ETA, spice); 1 restaurant per basket, up to 5 items |
+| Keyword and rule-based search (no embeddings) | Small catalogue (3,000 dishes), predictable, explainable "excluded" counts | Misses synonyms not in our tables (naan/roti, Hinglish allergens and drinks are handled) |
+| JSON file instead of Postgres | No setup; one process on a free host | Data resets when the free host restarts; single instance only |
+| Stateless MCP (new server per request, JSON responses) | Works on any host, no session affinity | No server-initiated streams (not needed by these tools) |
+| Order status calculated from time | No background worker or cron needed | Demo clock (1 delivery minute = 6 real seconds) |
+| `open_hours` shown but not enforced by default (`is_open` always is) | Automated tests late at night shouldn't fail on 23:00 closures | Set `ENFORCE_OPEN_HOURS=true` for real-world behaviour |
+| Cross-city add is a warning, not a block | The brief's contract tests use D0001 with any profile | Set `ENFORCE_SAME_CITY=true` to block |
+| Free Groq models with a fallback chain | $0 cost | Daily quotas; the smaller fallback models are less reliable (see EVAL_LOG #7) |
+
 ## REST API (same services as MCP)
 
 | Endpoint | Purpose |

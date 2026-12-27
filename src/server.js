@@ -98,6 +98,18 @@ app.all('/mcp', (req, res) => handleMcp(req, res).catch((e) => { console.error(e
 
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
+// Fixed demo logins (re-created on every start, so they survive restarts of the free host).
+const DEMO_USERS = [
+  { email: 'veg@twiggy.demo', password: 'twiggy123', profile: { name: 'Asha (veg, peanut allergy)', city: 'Bengaluru', diet: 'veg', allergens: ['peanut'], budget: 500 } },
+  { email: 'jain@twiggy.demo', password: 'twiggy123', profile: { name: 'Rohan (Jain, gluten-free)', city: 'Delhi', diet: 'jain', allergens: ['gluten'], budget: 400 } },
+  { email: 'nonveg@twiggy.demo', password: 'twiggy123', profile: { name: 'Imran (non-veg, shellfish allergy)', city: 'Hyderabad', diet: 'nonveg', allergens: ['shellfish'], budget: 800 } },
+];
+for (const d of DEMO_USERS) {
+  if (!Object.values(state.users).some((u) => u.email === d.email)) {
+    try { createUser(d); } catch (e) { console.warn('demo user', d.email, e.message); }
+  }
+}
+
 const PORT = Number(process.env.PORT || 3000);
 if (process.env.NODE_ENV !== 'test') app.listen(PORT, () => console.log(`Twiggy on http://localhost:${PORT}  (MCP: /mcp)`));
 export default app;

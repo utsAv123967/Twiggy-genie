@@ -25,6 +25,47 @@ Twiggy Genie has three parts:
 
 In Genie, the model is **never given `place_order`**. The app places the order itself, only after the user says "yes" to a preview. Above ₹2,000, the user has to say yes twice.
 
+## Test logins
+
+Open the live app and log in with one of these (they are recreated on every server start):
+
+| Email | Password | Profile |
+|---|---|---|
+| `veg@twiggy.demo` | `twiggy123` | Bengaluru · vegetarian · peanut allergy · ₹500 budget |
+| `jain@twiggy.demo` | `twiggy123` | Delhi · Jain · gluten allergy · ₹400 budget |
+| `nonveg@twiggy.demo` | `twiggy123` | Hyderabad · non-veg · shellfish allergy · ₹800 budget |
+
+You can also use **Try a demo** on the login screen (it creates a fresh user with the profile you choose), or get an MCP token from `POST /api/eval/token` (see below).
+
+## Feature status
+
+| Requirement | Status | Where |
+|---|---|---|
+| M1 Auth and profile (sign up, log in, address, diet, allergens, budget; per-user carts and orders) | ✅ Done | `src/auth.js`, Profile page |
+| M2 Commerce API (filters, ETA = prep + travel, menus, carts, PLACED→…→DELIVERED simulator, closed restaurants blocked) | ✅ Done | `src/services.js`, `/api/*` |
+| M3 MCP server (all required tools, typed input and output schemas, per-user bearer, confirmation id required) | ✅ Done, tested with the official MCP client SDK (`eval/mcp_smoke.js`) | `src/mcp.js`, `src/tools.js` |
+| M4 Genie agent (multi-turn edits, one clarifying question, preview + "yes" before ordering) | ✅ Done | `src/genie.js` |
+| M5 Guardrails in code (allergens, diet, ₹2,000 re-confirmation, injected text ignored) | ✅ Done, with exhaustive tests | `src/kernel.js`, `test/` |
+| M6 Evals (≥25 intents end to end; success, violations, tool calls, latency, cost) | ✅ Done: 25 intents, 24/25, 0 violations | `eval/`, section below |
+| G1 Streaming replies with a readable tool trace | ✅ Done (SSE, activity timeline) | UI |
+| G2 Preference memory ("your usual…") | ✅ Done (from past orders) | `get_profile`, welcome screen |
+| G3 Live order tracking pushed into the chat | ✅ Done (SSE) | UI, `/api/orders/:id/stream` |
+| Bonus: voice in/out, Hinglish, time-of-day suggestions | ✅ Done (browser speech API; Hinglish synonyms and replies) | UI, `src/kernel.js` |
+| Bonus: group orders from a shared link | ❌ Not built | |
+| Extra: `plan_basket` budget optimiser, request verifier | ✅ Done | `src/services.js`, `src/genie.js` |
+| Not tested | Claude Desktop / Cursor UIs (tested with the MCP SDK client they use); intents 26–40 (daily model quota) | |
+
+## AI usage log
+
+**In the product**
+- Genie uses Groq's free tier through an OpenAI-compatible API: `openai/gpt-oss-120b`, falling back to `openai/gpt-oss-20b` and then `qwen/qwen3.8-27b` when a model's daily quota (100 requests) runs out.
+- The model only chooses tools and writes replies. Every safety decision, the confirmation id, order placement, budget optimisation (`plan_basket`) and the request verifier are plain code.
+
+**In building it**
+- Built with Claude Code (Anthropic) as a pair programmer. It analysed the dataset (found the 8 injected descriptions, the restaurant names that don't match their cuisine, and the non-existent "Spice House 7"), wrote most of the code, tests and docs, and ran the evals.
+- Every number in this README comes from scripts in this repo, not from the assistant's own claims. The failures we hit and how we fixed them are in [EVAL_LOG.md](EVAL_LOG.md).
+- Food photos are hot-linked from Unsplash. Dish descriptions in the UI were written for the demo, because the dataset has none.
+
 ## Quick start (local)
 
 ```bash
